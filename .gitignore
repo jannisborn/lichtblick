@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env*
+state/
+nas/
+node_modules/
+dist/
+*.tar.gz
+.DS_Store
+gallery.env
+*.pem
+*.key
+.python/

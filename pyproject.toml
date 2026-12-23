@@ -1,0 +1,25 @@
+[project]
+name = "lichtblick"
+version = "0.1.0"
+description = "A private photo gallery for FTPS libraries"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "psutil",
+    "pyvips[binary]",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "piexif",
+    "pyftpdlib",
+    "pyopenssl",
+    "pillow",
+    "playwright",
+    "pytest",
+    "ruff",
+    "trustme",
+]

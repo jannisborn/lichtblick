@@ -49,3 +49,5 @@ On Linux with GNU Screen, cron and cgroup v1, the scripts in `deploy/` expect a 
 Create the configuration with `.venv/bin/python password.py --init /etc/lichtblick/.secrets.txt` in a private directory. Keep the generated gallery hash and fill in the FTPS fields as literal, unquoted values. Use separate passwords. Run `./deploy/screen.sh setup` as root to provision the service account, state directory and permissions.
 
 Run `./deploy/screen.sh check`, then `./deploy/screen.sh start` and `./deploy/verify.sh`. Install `deploy/lichtblick.cron` as `/etc/cron.d/lichtblick` (0644) for automatic recovery. Use `stop` to pause recovery until the next manual `start`. Serve the static files and loopback API over HTTPS using `deploy/nginx.conf` as a template.
+
+For interactive control, stop the managed session with `./deploy/screen.sh stop`, open `screen -S lichtblick` as root and run `./deploy/screen.sh run` inside it. The worker runs as the service user. Ctrl+C stops it and leaves the shell open. Run the same command again to restart it. Cron recovery stays paused until `./deploy/screen.sh start`.

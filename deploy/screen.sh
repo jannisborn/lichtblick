@@ -12,6 +12,11 @@ user=(setpriv --reuid=lichtblick --regid=lichtblick --init-groups --no-new-privs
 screen_user=("${user[@]}" screen)
 running() { "${screen_user[@]}" -ls | grep -q '[.]lichtblick[[:space:]]'; }
 
+worker_active() {
+    "${user[@]}" flock -n -E 42 "$PHOTO_STATE/worker.lock" true && return 1
+    test "$?" -eq 42
+}
+
 # Keep absolute venv paths valid without granting access to root's home.
 with_checkout() {
     if [[ $PWD == /root/lichtblick ]]; then
@@ -41,14 +46,41 @@ case ${1:-} in
         chmod 640 "$secrets"
         exit 0 ;;
     check) with_checkout "${user[@]}" .venv/bin/python run.py check ;;
-    status) "${screen_user[@]}" -ls; exit ;;
+    status)
+        if running; then
+            exec "${screen_user[@]}" -ls
+        fi
+        if worker_active; then
+            echo "Foreground worker running"
+            exit 0
+        fi
+        echo "Backend stopped"
+        exit 1 ;;
     stop)
         touch /etc/lichtblick/paused
-        running || exit 0
-        exec "${screen_user[@]}" -S lichtblick -X quit ;;
+        if running; then
+            exec "${screen_user[@]}" -S lichtblick -X quit
+        fi
+        if worker_active; then
+            echo "Stop the foreground worker with Ctrl+C in its terminal" >&2
+            exit 1
+        fi
+        exit 0 ;;
     ensure) test ! -e /etc/lichtblick/paused && ! running || exit 0 ;;
-    start) rm -f /etc/lichtblick/paused; running && exit 0 ;;
-    *) echo "Usage: $0 setup|check|start|status|stop|ensure" >&2; exit 2 ;;
+    run)
+        if running; then
+            echo "Stop the managed session first with $0 stop" >&2
+            exit 1
+        fi
+        touch /etc/lichtblick/paused ;;
+    start)
+        if worker_active && ! running; then
+            echo "Stop the foreground worker with Ctrl+C first" >&2
+            exit 1
+        fi
+        rm -f /etc/lichtblick/paused
+        running && exit 0 ;;
+    *) echo "Usage: $0 setup|check|start|run|status|stop|ensure" >&2; exit 2 ;;
 esac
 
 # Dedicated cgroup v1 limits on the deployment host. Fail closed if unavailable.
@@ -59,5 +91,8 @@ echo 246415360 > "$memory/memory.limit_in_bytes"
 echo "$(( $(cat "$cpu/cpu.cfs_period_us") * 45 / 100 ))" > "$cpu/cpu.cfs_quota_us"
 echo $$ > "$memory/cgroup.procs"
 echo $$ > "$cpu/cgroup.procs"
-with_checkout "${screen_user[@]}" -dmS lichtblick -c /dev/null \
-    flock -n -F "$PHOTO_STATE/worker.lock" nice -n 10 .venv/bin/python run.py serve
+worker=(flock -n -F "$PHOTO_STATE/worker.lock" nice -n 10 .venv/bin/python run.py serve)
+if [[ $1 == run ]]; then
+    with_checkout "${user[@]}" "${worker[@]}"
+fi
+with_checkout "${screen_user[@]}" -dmS lichtblick -c /dev/null "${worker[@]}"

@@ -12,7 +12,7 @@ from tests.ftps_fixture import server_fixture
 
 def test_private_settings(tmp_path, monkeypatch):
     file = tmp_path / ".secrets.txt"
-    gallery = "gallery password"
+    gallery = "abcdef"
     monkeypatch.setattr(password, "getpass", lambda _: gallery)
     monkeypatch.setattr(sys, "argv", ["password.py", "--init", str(file)])
     mask = os.umask(0o022)
@@ -54,3 +54,10 @@ def test_private_settings(tmp_path, monkeypatch):
     file.chmod(0o644)
     with pytest.raises(SystemExit, match="permissions"):
         settings(file)
+
+
+def test_short_gallery_password(monkeypatch):
+    monkeypatch.setattr(password, "getpass", lambda _: "abcde")
+    monkeypatch.setattr(sys, "argv", ["password.py"])
+    with pytest.raises(SystemExit, match="Too short"):
+        password.main()

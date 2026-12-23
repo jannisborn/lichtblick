@@ -15,8 +15,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--init", type=Path, help="Create a new private settings file")
     path = parser.parse_args().init
-    password = getpass("Gallery password (12+ characters): ")
-    if len(password) < 12 or password != getpass("Repeat: "):
+    password = getpass("Gallery password (6+ characters): ")
+    if len(password) < 6 or password != getpass("Repeat: "):
         raise SystemExit("Too short or mismatched")
     salt = os.urandom(16).hex()
     line = f"PHOTO_PASSWORD={salt}:{digest(password, salt)}"

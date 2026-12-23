@@ -44,8 +44,8 @@ Without remote settings, development uses a local `nas/` directory. Run `uv run 
 
 ## Server startup
 
-On Linux with GNU Screen, cron and cgroup v1, the scripts in `deploy/` expect a root-owned checkout at `/opt/lichtblick`, a dedicated `lichtblick` user and group, and a private writable `/var/lib/lichtblick` directory. Run `./deploy/build.sh` as root to build the app.
+On Linux with GNU Screen, cron and cgroup v1, the scripts in `deploy/` expect a root-owned checkout, a dedicated `lichtblick` user and group, and a private writable `/var/lib/lichtblick` directory. Run `./deploy/build.sh` as root to build the app. The supplied cron file targets `/root/lichtblick`. For this path, the launcher uses a private Linux mount namespace to expose only the checkout under `/root` to the service. Other paths must be accessible to the service user and require updating the cron file.
 
-Create the configuration with `.venv/bin/python password.py --init /etc/lichtblick/.secrets.txt` in a private directory. Keep the generated gallery hash and fill in the FTPS fields as literal, unquoted values. Use separate passwords. Grant the service group read access to the file (0640) and traversal of its directory (0750).
+Create the configuration with `.venv/bin/python password.py --init /etc/lichtblick/.secrets.txt` in a private directory. Keep the generated gallery hash and fill in the FTPS fields as literal, unquoted values. Use separate passwords. Run `./deploy/screen.sh setup` as root to provision the service account, state directory and permissions.
 
 Run `./deploy/screen.sh check`, then `./deploy/screen.sh start` and `./deploy/verify.sh`. Install `deploy/lichtblick.cron` as `/etc/cron.d/lichtblick` (0644) for automatic recovery. Use `stop` to pause recovery until the next manual `start`. Serve the static files and loopback API over HTTPS using `deploy/nginx.conf` as a template.

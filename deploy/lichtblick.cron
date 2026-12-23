@@ -1,2 +1,2 @@
-@reboot root /opt/lichtblick/deploy/screen.sh ensure
-*/5 * * * * root /opt/lichtblick/deploy/screen.sh ensure
+@reboot root /root/lichtblick/deploy/screen.sh ensure
+*/5 * * * * root /root/lichtblick/deploy/screen.sh ensure

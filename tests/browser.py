@@ -24,6 +24,9 @@ with sync_playwright() as pw:
             )
             == "standalone"
         )
+        assert "August" in page.locator("h2").first.inner_text()
+        page.get_by_role("button", name="Neueste zuerst anzeigen").click()
+        page.locator("h2").first.filter(has_text="September").wait_for()
         page.locator(".tile").first.click()
         page.wait_for_selector(".pswp__img:not(.pswp__img--placeholder)")
         with page.expect_download() as download:

@@ -149,8 +149,17 @@ small,
   font-size: 14px;
 }
 .title button {
-  margin-left: auto;
+  flex-shrink: 0;
   color: var(--muted);
+}
+.title .sort {
+  margin-left: auto;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 14px;
+}
+.title span {
+  white-space: nowrap;
 }
 .filters {
   gap: 12px;
@@ -331,6 +340,7 @@ small {
     font-size: 20px;
   }
   .title {
+    gap: 5px;
     margin-bottom: 10px;
   }
   .filters {
@@ -352,5 +362,28 @@ small {
   }
   .tile {
     border-radius: 6px;
+  }
+}
+
+@media (max-width: 470px) {
+  .title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 0;
+  }
+  .title span {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .title button {
+    grid-row: 1 / 3;
+    padding: 0 8px;
+  }
+  .title .sort {
+    grid-column: 2;
+    gap: 5px;
+  }
+  .title button:last-child {
+    grid-column: 3;
   }
 }

@@ -152,6 +152,7 @@ def photos(
     q: str = Query("", max_length=150),
     folder: str | None = None,
     month: str = Query("", pattern=r"^(\d{4}(-\d{2})?)?$"),
+    newest: bool = False,
     before: str = "",
     last: int = Query(0, ge=0, le=2**63 - 1),
 ):
@@ -168,14 +169,15 @@ def photos(
         where.append("(instr(fold(path),?) or instr(taken,?))")
         params.extend([q.casefold(), q])
     if before:
-        where.append("(taken,id)<(?,?)")
+        where.append("(taken,id)<(?,?)" if newest else "(taken,id)>(?,?)")
         params.extend([before, last])
     with lib.db() as c:
         c.create_function("fold", 1, str.casefold)
         rows = c.execute(
             "select id,path,taken,width,height,modified from photos where "
             + " and ".join(where)
-            + " order by taken desc,id desc limit 61",
+            + (" order by taken desc,id desc" if newest else " order by taken,id")
+            + " limit 61",
             params,
         ).fetchall()
         return {"items": [dict(r) for r in rows[:60]], "more": len(rows) > 60}

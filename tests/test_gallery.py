@@ -269,3 +269,28 @@ def test_untrusted_login_headers(share):
             headers={"X-Real-IP": ip, "X-Forwarded-For": ip},
         )
         assert r.status_code == status
+
+
+def test_chronology(share):
+    with lib.db() as c:
+        c.executemany(
+            "insert into photos(path,folder,taken,width,height) values(?,?,?,1,1)",
+            [
+                (f"album/{i}.jpg", "album", f"2025-03-{1 + i // 10:02d}")
+                for i in range(72)
+            ],
+        )
+    client = TestClient(app, base_url="https://testserver")
+    assert client.post("/api/login", json={"password": "test"}).is_success
+    for newest in (False, True):
+        params = {"month": "2025-03", "folder": "album", "q": ".jpg"}
+        if newest:
+            params["newest"] = "true"
+        page = client.get("/api/photos", params=params).json()
+        assert page["more"]
+        last = page["items"][-1]
+        params.update(before=last["taken"], last=last["id"])
+        rest = client.get("/api/photos", params=params).json()
+        assert not rest["more"]
+        ids = [row["id"] for row in page["items"] + rest["items"]]
+        assert ids == sorted(range(1, 73), reverse=newest)

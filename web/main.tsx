@@ -13,6 +13,8 @@ import {
   RefreshCw,
   ImageOff,
   ArrowLeft,
+  ArrowDownNarrowWide,
+  ArrowDownWideNarrow,
   X,
   LockKeyhole,
 } from "lucide-react";
@@ -210,10 +212,12 @@ function Tile({ photo, click }: { photo: Photo; click: () => void }) {
 }
 
 function Grid({
+  newest,
   filter,
   state,
   revision,
 }: {
+  newest: boolean;
   filter: string;
   state: Status;
   revision: number;
@@ -310,7 +314,7 @@ function Grid({
     <div className="scroll" ref={ref}>
       {history.length > 1 && (
         <button onClick={() => jump(history.slice(0, -1))}>
-          ← Neuere Bilder
+          ← {newest ? "Neuere" : "Ältere"} Bilder
         </button>
       )}
       <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
@@ -348,7 +352,7 @@ function Grid({
         ) : more ? (
           list.length >= 300 ? (
             <button onClick={() => jump([...history, cursor(list.at(-1)!)])}>
-              Ältere Bilder →
+              {newest ? "Ältere" : "Neuere"} Bilder →
             </button>
           ) : (
             "Fotos laden …"
@@ -426,6 +430,7 @@ function App() {
     [search, setSearch] = useState(""),
     [q, setQ] = useState(""),
     [date, setDate] = useState(""),
+    [newest, setNewest] = useState(false),
     [rev, bump] = useState(0);
   const refresh = () =>
     api("status")
@@ -478,6 +483,7 @@ function App() {
       </main>
     );
   const params = new URLSearchParams({ q, month: date });
+  if (newest) params.set("newest", "true");
   if (folder !== null) params.set("folder", folder);
   const filter = params.toString();
   const year = date.slice(0, 4);
@@ -522,6 +528,15 @@ function App() {
           {folder === null && (
             <span>{state.count.toLocaleString("de")} Fotos</span>
           )}
+          <button
+            className="sort"
+            aria-label={newest ? "Älteste zuerst anzeigen" : "Neueste zuerst anzeigen"}
+            title="Reihenfolge umkehren"
+            onClick={() => setNewest(!newest)}
+          >
+            {newest ? <ArrowDownWideNarrow /> : <ArrowDownNarrowWide />}
+            {newest ? "Neueste" : "Älteste"} zuerst
+          </button>
           <button
             aria-label="Aktualisieren"
             onClick={() => {
@@ -602,6 +617,7 @@ function App() {
           ":" +
           (state.state === "ready" || state.count === 0)
         }
+        newest={newest}
         filter={filter}
         state={state}
         revision={rev}

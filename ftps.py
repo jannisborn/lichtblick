@@ -194,7 +194,7 @@ class FTPS:
                     ftp.close()
 
 
-if __name__ == "__main__":
+def check():
     try:
         share = FTPS()
         count = sum(1 for _ in share.entries(""))
@@ -204,3 +204,7 @@ if __name__ == "__main__":
         raise SystemExit(str(error)) from None
     except (OSError, ValueError, KeyError):
         raise SystemExit("Check FTPS configuration and CA file.") from None
+
+
+if __name__ == "__main__":
+    check()

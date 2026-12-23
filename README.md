@@ -41,3 +41,11 @@ cd web && npm ci && npm run build
 Set `FTPS_HOST`, `FTPS_USER`, `FTPS_PASSWORD`, and `FTPS_ROOT` to connect a read-only photo folder. The client uses explicit FTPS on port 21 by default. Override the port with `FTPS_PORT`. Both control and data connections require TLS. Use `uv run ftps.py` to test the configured folder without displaying filenames.
 
 Without remote settings, development uses a local `nas/` directory. Run `uv run demo.py` once to create sample photos in a fresh checkout. Keep credentials and the gallery password hash outside the repository.
+
+## Server startup
+
+On Linux with GNU Screen, cron and cgroup v1, the scripts in `deploy/` expect a root-owned checkout at `/opt/lichtblick`, a dedicated `lichtblick` user and group, and a private writable `/var/lib/lichtblick` directory. Run `./deploy/build.sh` as root to build the app.
+
+Create the configuration with `.venv/bin/python password.py --init /etc/lichtblick/.secrets.txt` in a private directory. Keep the generated gallery hash and fill in the FTPS fields as literal, unquoted values. Use separate passwords. Grant the service group read access to the file (0640) and traversal of its directory (0750).
+
+Run `./deploy/screen.sh check`, then `./deploy/screen.sh start` and `./deploy/verify.sh`. Install `deploy/lichtblick.cron` as `/etc/cron.d/lichtblick` (0644) for automatic recovery. Use `stop` to pause recovery until the next manual `start`. Serve the static files and loopback API over HTTPS using `deploy/nginx.conf` as a template.

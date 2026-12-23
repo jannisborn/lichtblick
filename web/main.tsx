@@ -54,6 +54,15 @@ async function api(path: string, body?: object) {
   );
   if (r.status === 401 && path !== "login")
     window.dispatchEvent(new Event("locked"));
+  if (path === "login" && r.status === 429) {
+    const seconds = Number(r.headers.get("Retry-After"));
+    if (!seconds) throw Error("Zu viele Anfragen. Bitte kurz warten.");
+    const until = new Date(Date.now() + seconds * 1000).toLocaleString("de-DE", {
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+    throw Error(`Drei Fehlversuche. Anmeldung über diese IP bis ${until} gesperrt.`);
+  }
   if (!r.ok)
     throw Error(
       r.status === 401

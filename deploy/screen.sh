@@ -45,7 +45,7 @@ case ${1:-} in
         chown root:lichtblick "$secrets"
         chmod 640 "$secrets"
         exit 0 ;;
-    check) with_checkout "${user[@]}" .venv/bin/python run.py check ;;
+    check|unlock) with_checkout "${user[@]}" .venv/bin/python run.py "$1" ;;
     status)
         if running; then
             exec "${screen_user[@]}" -ls
@@ -80,7 +80,7 @@ case ${1:-} in
         fi
         rm -f /etc/lichtblick/paused
         running && exit 0 ;;
-    *) echo "Usage: $0 setup|check|start|run|status|stop|ensure" >&2; exit 2 ;;
+    *) echo "Usage: $0 setup|check|unlock|start|run|status|stop|ensure" >&2; exit 2 ;;
 esac
 
 # Dedicated cgroup v1 limits on the deployment host. Fail closed if unavailable.

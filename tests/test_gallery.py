@@ -221,3 +221,51 @@ with lib.db() as c:
         assert client.get("/api/image/1/thumb").status_code == 200
         assert client.get("/api/image/1/preview").status_code == 503
         assert client.get("/api/image/1/original").status_code == 503
+
+
+def test_login_lockout(share, monkeypatch):
+    from types import SimpleNamespace
+
+    import app as gallery
+
+    now = 2_000_000_000
+    monkeypatch.setattr(gallery, "time", SimpleNamespace(time=lambda: now))
+    monkeypatch.setenv("REQUIRE_FTPS", "1")
+    client = TestClient(app, client=("127.0.0.1", 50000), base_url="https://testserver")
+
+    def attempt(password="bad", ip="192.0.2.1"):
+        return client.post(
+            "/api/login", json={"password": password}, headers={"X-Real-IP": ip}
+        )
+
+    assert attempt(ip="").status_code == 503
+    assert attempt().status_code == 401
+    assert attempt().status_code == 401
+    assert attempt("test").status_code == 200
+    assert attempt().status_code == 401
+    now += 60
+    assert attempt().status_code == 401
+    now += gallery.DAY - 60
+    assert attempt().status_code == 401  # first failure expired
+    third = attempt()
+    assert third.status_code == 429 and third.headers["Retry-After"] == "86400"
+    assert client.get("/api/status").status_code == 200
+    lib.init()  # re-open the persistent database like a new worker
+    now += 60
+    denied = attempt("test")
+    assert denied.status_code == 429 and denied.headers["Retry-After"] == "86340"
+    assert attempt("test", "192.0.2.2").status_code == 200
+    now += gallery.DAY - 60
+    assert attempt("test").status_code == 200
+
+
+def test_untrusted_login_headers(share):
+    client = TestClient(app, client=("192.0.2.1", 50000))
+    for i, status in enumerate((401, 401, 429, 429)):
+        ip = f"192.0.2.{i + 10}"
+        r = client.post(
+            "/api/login",
+            json={"password": "no"},
+            headers={"X-Real-IP": ip, "X-Forwarded-For": ip},
+        )
+        assert r.status_code == status

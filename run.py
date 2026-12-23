@@ -45,7 +45,7 @@ def settings(path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["check", "serve"])
+    parser.add_argument("command", choices=["check", "serve", "unlock"])
     parser.add_argument(
         "--file", type=Path, default=Path("/etc/lichtblick/.secrets.txt")
     )
@@ -56,6 +56,12 @@ if __name__ == "__main__":
     time.tzset()
     if args.command == "check":
         ftps.check()
+    elif args.command == "unlock":
+        import library as lib
+
+        with lib.db() as db:
+            db.execute("delete from login_failures")
+        print("All gallery login blocks and failure counters cleared.")
     else:
         uvicorn.run(
             "app:app",

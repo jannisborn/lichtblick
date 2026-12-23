@@ -61,3 +61,17 @@ def test_short_gallery_password(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["password.py"])
     with pytest.raises(SystemExit, match="Too short"):
         password.main()
+
+
+def test_change_password(tmp_path):
+    path = tmp_path / ".secrets.txt"
+    original = "FTPS_PASSWORD=special=# abc\nPHOTO_PASSWORD=old\nFTPS_ROOT=/Fotos\n"
+    path.write_text(original)
+    path.chmod(0o640)
+    with pytest.raises(SystemExit, match="different"):
+        password.change(path, "PHOTO_PASSWORD=new", "special=# abc")
+    assert path.read_text() == original
+    password.change(path, "PHOTO_PASSWORD=new", "another")
+    assert path.read_text() == original.replace("=old", "=new")
+    assert path.stat().st_mode & 0o777 == 0o640
+    assert list(tmp_path.iterdir()) == [path]

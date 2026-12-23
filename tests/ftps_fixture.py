@@ -36,6 +36,17 @@ def server_fixture(tmp, root, *, machine=True):
             commands.append(cmd)
             return super().pre_process_command(line, cmd, arg)
 
+        # Emulate legacy LIST servers that need an explicit UTF-8 opt-in.
+        encoding = "utf-8" if machine else "latin-1"
+
+        def ftp_OPTS(self, line):
+            if line.upper() == "UTF8 ON":
+                if machine:
+                    return self.respond("502 UTF8 already enabled")
+                self.encoding = "utf-8"
+                return self.respond("200 UTF8 enabled")
+            return super().ftp_OPTS(line)
+
         def ftp_MLSD(self, path):
             if not machine:
                 return self.respond("502 MLSD unsupported")

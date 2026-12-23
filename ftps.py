@@ -122,6 +122,9 @@ class FTPS:
                 ftp.login(self.user, self.password)
                 stage = "encrypted data channel"
                 ftp.prot_p()
+                # FRITZ!Box sends legacy filenames until UTF-8 is enabled per login.
+                with suppress(ftplib.error_perm):
+                    ftp.voidcmd("OPTS UTF8 ON")
                 ftp.voidcmd("TYPE I")
                 if self.root:
                     stage = "photo folder (FTPS_ROOT and permissions)"

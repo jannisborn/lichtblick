@@ -49,6 +49,9 @@ def init():
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     with db() as c:
         c.executescript("""
+        create table if not exists login_failures(
+          client blob primary key, previous integer, latest integer, blocked integer);
+        create index if not exists login_expiry on login_failures(latest);
         create table if not exists photos(
           id integer primary key autoincrement, path text unique, folder text,
           size integer, modified integer, taken text, width integer, height integer,

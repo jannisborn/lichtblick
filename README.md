@@ -41,3 +41,19 @@ cd web && npm ci && npm run build
 Set `FTPS_HOST`, `FTPS_USER`, `FTPS_PASSWORD`, and `FTPS_ROOT` to connect a read-only photo folder. The client uses explicit FTPS on port 21 by default. Override the port with `FTPS_PORT`. Both control and data connections require TLS. Use `uv run ftps.py` to test the configured folder without displaying filenames.
 
 Without remote settings, development uses a local `nas/` directory. Run `uv run demo.py` once to create sample photos in a fresh checkout. Keep credentials and the gallery password hash outside the repository.
+
+## Server startup
+
+On Linux with GNU Screen, cron and cgroup v1, the scripts in `deploy/` expect a root-owned checkout, a dedicated `lichtblick` user and group, and a private writable `/var/lib/lichtblick` directory. Run `./deploy/build.sh` as root to build the app. The supplied cron file targets `/root/lichtblick`. For this path, the launcher uses a private Linux mount namespace to expose only the checkout under `/root` to the service. Other paths must be accessible to the service user and require updating the cron file.
+
+Create the configuration with `.venv/bin/python password.py --init /etc/lichtblick/.secrets.txt` in a private directory. Keep the generated gallery hash and fill in the FTPS fields as literal, unquoted values. Use separate passwords. Run `./deploy/screen.sh setup` as root to provision the service account, state directory and permissions.
+
+Run `./deploy/screen.sh check`, then `./deploy/screen.sh start` and `./deploy/verify.sh`. Install `deploy/lichtblick.cron` as `/etc/cron.d/lichtblick` (0644) for automatic recovery. Use `stop` to pause recovery until the next manual `start`. Serve the static files and loopback API over HTTPS using `deploy/nginx.conf` as a template.
+
+For interactive control, stop the managed session with `./deploy/screen.sh stop`, open `screen -S lichtblick` as root and run `./deploy/screen.sh run` inside it. The worker runs as the service user. Ctrl+C stops it and leaves the shell open. Run the same command again to restart it. Cron recovery stays paused until `./deploy/screen.sh start`.
+
+## Login protection
+
+Use the supplied Nginx configuration to overwrite `X-Real-IP` with `$remote_addr` before starting the production backend. Keep the backend bound to loopback. Three incorrect passwords from the same IP in a rolling 24-hour window block further logins for 24 hours. Successful authentication clears earlier failures. Active sessions are unaffected. SQLite stores keyed identifiers instead of raw addresses. Run `./deploy/screen.sh unlock` on the host to clear all blocks and counters.
+
+Run `.venv/bin/python password.py --change` as root and restart the backend to rotate the gallery password. Rotation resets login counters and invalidates sessions. Use a unique passphrase because clients on different IPs have separate limits.

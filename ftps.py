@@ -122,6 +122,9 @@ class FTPS:
                 ftp.login(self.user, self.password)
                 stage = "encrypted data channel"
                 ftp.prot_p()
+                # FRITZ!Box sends legacy filenames until UTF-8 is enabled per login.
+                with suppress(ftplib.error_perm):
+                    ftp.voidcmd("OPTS UTF8 ON")
                 ftp.voidcmd("TYPE I")
                 if self.root:
                     stage = "photo folder (FTPS_ROOT and permissions)"
@@ -194,7 +197,7 @@ class FTPS:
                     ftp.close()
 
 
-if __name__ == "__main__":
+def check():
     try:
         share = FTPS()
         count = sum(1 for _ in share.entries(""))
@@ -204,3 +207,7 @@ if __name__ == "__main__":
         raise SystemExit(str(error)) from None
     except (OSError, ValueError, KeyError):
         raise SystemExit("Check FTPS configuration and CA file.") from None
+
+
+if __name__ == "__main__":
+    check()

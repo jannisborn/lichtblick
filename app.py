@@ -1,7 +1,9 @@
+import hmac
 import os
 import secrets
 import time
 from contextlib import ExitStack, asynccontextmanager
+from ipaddress import ip_address
 from pathlib import Path
 from threading import BoundedSemaphore, Lock, Thread
 from typing import Annotated, Literal
@@ -66,12 +68,52 @@ class Login(BaseModel):
     password: str = Field(max_length=512)
 
 
+DAY = 86400
+
+
+def authenticate(request, password):
+    peer = request.client.host
+    # Nginx overwrites this header on every proxied request. Uvicorn only
+    # listens on loopback and has proxy_headers disabled.
+    if peer == "127.0.0.1" and os.getenv("REQUIRE_FTPS") == "1":
+        try:
+            peer = str(ip_address(request.headers.get("x-real-ip", "")))
+        except ValueError:
+            raise HTTPException(503) from None
+    configured = os.environ["PHOTO_PASSWORD"]
+    client = hmac.digest(configured.encode(), peer.encode(), "sha256")
+    now = int(time.time())
+    cutoff = now - DAY
+    with lib.db() as c:
+        row = c.execute(
+            "select previous,latest,blocked from login_failures where client=? and latest>?",
+            (client, cutoff),
+        ).fetchone()
+        if row and row["blocked"]:
+            raise HTTPException(
+                429, headers={"Retry-After": str(row["latest"] - cutoff)}
+            )
+        salt, expected = configured.split(":")
+        valid = secrets.compare_digest(expected, digest(password, salt))
+        c.execute("delete from login_failures where latest<=?", (cutoff,))
+        if valid:
+            c.execute("delete from login_failures where client=?", (client,))
+            return
+        blocked = bool(row and row["previous"] and row["previous"] > cutoff)
+        c.execute(
+            "insert or replace into login_failures values(?,?,?,?)",
+            (client, row["latest"] if row else None, now, blocked),
+        )
+    # Raise after committing the failed attempt. Blocked requests never extend it.
+    if blocked:
+        raise HTTPException(429, headers={"Retry-After": str(DAY)})
+    raise HTTPException(401)
+
+
 @app.post("/api/login")
-def login(body: Login, response: Response):
+def login(body: Login, request: Request, response: Response):
     with auth_lock:
-        salt, expected = os.environ["PHOTO_PASSWORD"].split(":")
-        if not secrets.compare_digest(expected, digest(body.password, salt)):
-            raise HTTPException(401)
+        authenticate(request, body.password)
         token = secrets.token_urlsafe(32)
         if len(sessions) >= 32:
             sessions.pop(next(iter(sessions)))
@@ -110,14 +152,19 @@ def photos(
     q: str = Query("", max_length=150),
     folder: str | None = None,
     month: str = Query("", pattern=r"^(\d{4}(-\d{2})?)?$"),
+    newest: bool = False,
     before: str = "",
     last: int = Query(0, ge=0, le=2**63 - 1),
 ):
     where = ["width>0"]
     params = []
     if folder is not None:
-        where.append("folder=?")
-        params.append(folder)
+        if not q:
+            where.append("folder=?")
+            params.append(folder)
+        elif folder:
+            where.append("instr(path,?)=1")
+            params.append(folder + "/")
         lib.priority = folder
     if month:
         where.append("taken>=? and taken<?")
@@ -126,14 +173,15 @@ def photos(
         where.append("(instr(fold(path),?) or instr(taken,?))")
         params.extend([q.casefold(), q])
     if before:
-        where.append("(taken,id)<(?,?)")
+        where.append("(taken,id)<(?,?)" if newest else "(taken,id)>(?,?)")
         params.extend([before, last])
     with lib.db() as c:
         c.create_function("fold", 1, str.casefold)
         rows = c.execute(
             "select id,path,taken,width,height,modified from photos where "
             + " and ".join(where)
-            + " order by taken desc,id desc limit 61",
+            + (" order by taken desc,id desc" if newest else " order by taken,id")
+            + " limit 61",
             params,
         ).fetchall()
         return {"items": [dict(r) for r in rows[:60]], "more": len(rows) > 60}

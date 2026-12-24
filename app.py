@@ -159,8 +159,12 @@ def photos(
     where = ["width>0"]
     params = []
     if folder is not None:
-        where.append("folder=?")
-        params.append(folder)
+        if not q:
+            where.append("folder=?")
+            params.append(folder)
+        elif folder:
+            where.append("instr(path,?)=1")
+            params.append(folder + "/")
         lib.priority = folder
     if month:
         where.append("taken>=? and taken<?")

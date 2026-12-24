@@ -294,3 +294,23 @@ def test_chronology(share):
         assert not rest["more"]
         ids = [row["id"] for row in page["items"] + rest["items"]]
         assert ids == sorted(range(1, 73), reverse=newest)
+
+
+def test_recursive_folder_search(share):
+    folders = ["Album", "Album/Summer/Trip", "Album2"]
+    with lib.db() as c:
+        c.executemany(
+            "insert into photos(path,folder,taken,width) values(?,?, '2025-01-01',1)",
+            [(f"{folder}/Sun.jpg", folder) for folder in folders],
+        )
+    client = TestClient(app, base_url="https://testserver")
+    assert client.post("/api/login", json={"password": "test"}).is_success
+
+    def matches(folder, q):
+        result = client.get("/api/photos", params={"folder": folder, "q": q})
+        return [item["path"] for item in result.json()["items"]]
+
+    assert matches("Album", "") == ["Album/Sun.jpg"]
+    assert matches("Album", "sun") == ["Album/Sun.jpg", "Album/Summer/Trip/Sun.jpg"]
+    assert matches("Album", "trip") == ["Album/Summer/Trip/Sun.jpg"]
+    assert len(matches("", "sun")) == 3

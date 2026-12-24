@@ -81,9 +81,31 @@ with sync_playwright() as pw:
             page.wait_for_timeout(350)
         assert page.locator(".tile").count() < 145
         assert "August" in page.locator("h2").last.inner_text()
+
+        def many_folders(route):
+            response = route.fetch()
+            data = response.json()
+            data["items"] += [f"Test {i}" for i in range(40)] + ["Z" * 100]
+            route.fulfill(response=response, json=data)
+
+        page.route("**/api/folders?parent=&*", many_folders)
         page.get_by_text("Ordner", exact=True).first.click()
+        page.get_by_text("Z" * 100).wait_for()
+        folders = page.locator(".folders")
+        first = folders.locator("button").first.bounding_box()
+        second = folders.locator("button").nth(1).bounding_box()
+        assert (first["y"] == second["y"]) == (width > 700)
+        assert folders.evaluate("el => el.scrollWidth <= el.clientWidth")
+        if width == 390:
+            page.set_viewport_size({"width": 844, "height": 390})
+            assert folders.evaluate(
+                "el => el.children[0].offsetTop === el.children[1].offsetTop"
+            )
+            page.set_viewport_size({"width": width, "height": height})
+        page.get_by_text("Z" * 100).scroll_into_view_if_needed()
+        assert page.locator(".scroll").evaluate("el => el.scrollTop > 0")
         page.get_by_text("Alpen", exact=True).click()
-        page.get_by_text("Herbst", exact=True).click()
+        page.get_by_text("Herbst", exact=True).wait_for()
         page.fill("input[type=search]", "Bild 001")
         page.wait_for_timeout(600)
         assert page.locator(".tile").count() == 1

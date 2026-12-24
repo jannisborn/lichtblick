@@ -76,8 +76,7 @@ nav,
 .title,
 .filters,
 .search,
-.date,
-.folders {
+.date {
   display: flex;
   align-items: center;
 }
@@ -196,17 +195,25 @@ select {
   padding: 0;
 }
 .folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 9px;
-  overflow: auto;
   padding-top: 13px;
 }
 .folders button {
+  min-height: 48px;
+  padding: 10px 14px;
   background: var(--soft);
-  white-space: nowrap;
-  flex-shrink: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+.folders span {
+  overflow-wrap: anywhere;
 }
 .folders svg:last-child {
-  width: 14px;
+  margin-left: auto;
+  width: 15px;
+  color: var(--muted);
 }
 small {
   display: block;

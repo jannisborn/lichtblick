@@ -212,17 +212,21 @@ function Tile({ photo, click }: { photo: Photo; click: () => void }) {
 }
 
 function Grid({
+  children,
   newest,
   filter,
   state,
   revision,
 }: {
+  children: React.ReactNode;
   newest: boolean;
   filter: string;
   state: Status;
   revision: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const above = useRef<HTMLDivElement>(null);
+  const [offset, setOffset] = useState(0);
   const [width, setWidth] = useState(360),
     [list, setList] = useState<Photo[]>([]),
     [more, setMore] = useState(true),
@@ -245,13 +249,20 @@ function Grid({
   }, [list, cols]);
   const virtual = useVirtualizer({
     count: rows.length,
+    scrollMargin: offset,
     getScrollElement: () => ref.current,
     estimateSize: (i) => size + (rows[i].day ? 59 : 0),
     overscan: 2,
   });
   useEffect(() => {
-    const obs = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
-    obs.observe(ref.current!);
+    const scroll = ref.current!;
+    const header = above.current!;
+    const obs = new ResizeObserver(() => {
+      setWidth(scroll.clientWidth);
+      setOffset(header.offsetHeight);
+    });
+    obs.observe(header);
+    obs.observe(scroll);
     return () => obs.disconnect();
   }, []);
   useEffect(() => virtual.measure(), [width, list]);
@@ -312,11 +323,14 @@ function Grid({
   }
   return (
     <div className="scroll" ref={ref}>
-      {history.length > 1 && (
-        <button onClick={() => jump(history.slice(0, -1))}>
-          ← {newest ? "Neuere" : "Ältere"} Bilder
-        </button>
-      )}
+      <div ref={above}>
+        {children}
+        {history.length > 1 && (
+          <button onClick={() => jump(history.slice(0, -1))}>
+            ← {newest ? "Neuere" : "Ältere"} Bilder
+          </button>
+        )}
+      </div>
       <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
         {visible.map(({ index, start }) => {
           const row = rows[index];
@@ -324,7 +338,7 @@ function Grid({
             <div
               key={index}
               className="row"
-              style={{ transform: "translateY(" + start + "px)" }}
+              style={{ transform: `translateY(${start - offset}px)` }}
             >
               {row.day && <h2>{dayName(row.day)}</h2>}
               <div
@@ -400,7 +414,7 @@ function Folders({ parent, go }: { parent: string; go: (s: string) => void }) {
       {paths.map((path) => (
         <button key={path} onClick={() => go(path)}>
           <Folder />
-          {path.split("/").at(-1)}
+          <span>{path.split("/").at(-1)}</span>
           <ChevronRight />
         </button>
       ))}
@@ -555,7 +569,11 @@ function App() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Datei, Ordner oder Datum"
+              placeholder={
+                folder === null
+                  ? "Datei, Ordner oder Datum"
+                  : "Inklusive Unterordner suchen"
+              }
             />
           </label>
           <div className="date">
@@ -598,9 +616,6 @@ function App() {
             )}
           </div>
         </div>
-        {folder !== null && (
-          <Folders key={folder + ":" + rev} parent={folder} go={go} />
-        )}
         {(failed || messages[state.state]) && (
           <small role="status">
             {failed
@@ -621,7 +636,9 @@ function App() {
         filter={filter}
         state={state}
         revision={rev}
-      />
+      >
+        {folder !== null && !q && <Folders parent={folder} go={go} />}
+      </Grid>
     </main>
   );
 }

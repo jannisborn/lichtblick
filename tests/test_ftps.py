@@ -16,7 +16,7 @@ def test_ftps(tmp_path, monkeypatch, machine):
     root = tmp_path / "share"
     folder = root / "Fotos" / "2026" / "Zürich #1"
     folder.mkdir(parents=True)
-    image = folder / "Sommer 1.jpg"
+    image = folder / "Frühling 1.jpg"
     Image.effect_noise((2200, 1400), 45).save(image, progressive=True)
     with server_fixture(tmp_path, root, machine=machine) as (env, commands):
         for k, v in env.items():
@@ -32,9 +32,9 @@ def test_ftps(tmp_path, monkeypatch, machine):
         assert client.post("/api/login", json={"password": "test"}).is_success
         assert (
             client.get("/api/photos").json()["items"][0]["path"]
-            == "2026/Zürich #1/Sommer 1.jpg"
+            == "2026/Zürich #1/Frühling 1.jpg"
         )
-        assert commands.count("USER") == 1
+        assert commands.count("USER") == commands.count("OPTS") == 1
         assert "PROT" in commands and "PASV" in commands
         lib.scan()
         assert commands.count("RETR") == 1
@@ -79,7 +79,7 @@ def test_prefix_reuses_login_and_checks_size(tmp_path, monkeypatch):
             for _ in range(2):
                 with share.original({"path": "sample.jpg", "size": size}) as stream:
                     assert len(stream.read(4096)) == 4096
-            assert commands.count("USER") == 1
+            assert commands.count("USER") == commands.count("OPTS") == 1
             assert commands.count("RETR") == 2
             with (
                 pytest.raises(OSError),

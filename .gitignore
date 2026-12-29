@@ -13,3 +13,5 @@ gallery.env
 *.pem
 *.key
 .python/
+.secrets.txt*
+..secrets.txt.*
